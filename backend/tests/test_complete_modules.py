@@ -367,3 +367,47 @@ def test_public_listing_report_admin_reports_archive_audit_and_analytics(
     assert "listing.reported" in actions
     assert "admin.report_reviewed" in actions
     assert "admin.listing_archived" in actions
+
+
+def test_production_settings_postgres_and_cors_env_parsing(monkeypatch) -> None:
+    from app.core.config import Settings
+
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("SECRET_KEY", "x" * 48)
+    monkeypatch.setenv("DATABASE_URL", "postgres://user:pass@db.example.com:5432/janapada")
+    monkeypatch.setenv(
+        "CORS_ORIGINS",
+        "https://janapada-app.vercel.app/, https://preview.vercel.app",
+    )
+
+    cfg = Settings()
+    assert cfg.database_url == "postgresql+psycopg://user:pass@db.example.com:5432/janapada"
+    assert cfg.cors_origins == [
+        "https://janapada-app.vercel.app",
+        "https://preview.vercel.app",
+    ]
+
+
+def test_production_seed_requires_explicit_passwords(
+    test_db_session: Session, monkeypatch, tmp_path: Path
+) -> None:
+    from app.core.config import Settings, get_settings
+    import pytest
+
+    prod_settings = Settings(
+        app_env="production",
+        secret_key="prod-secret-key-at-least-32-chars-long-0001",
+        database_url="sqlite:///./ignored.db",
+    )
+    monkeypatch.setattr("app.db.seed.get_settings", lambda: prod_settings)
+    monkeypatch.delenv("SEED_ADMIN_PASSWORD", raising=False)
+    monkeypatch.delenv("SEED_DEMO_PASSWORD", raising=False)
+
+    with pytest.raises(RuntimeError, match="Refusing to run seed"):
+        seed_demo_data(test_db_session, upload_dir=str(tmp_path / "uploads"))
+
+    monkeypatch.setenv("SEED_ADMIN_PASSWORD", "ProdAdminStrongPass99!")
+    monkeypatch.setenv("SEED_DEMO_PASSWORD", "ProdDemoStrongPass99!")
+    summary = seed_demo_data(test_db_session, upload_dir=str(tmp_path / "uploads"))
+    assert summary["created_users"] >= 8
+    assert summary["created_listings"] >= 8

@@ -5,6 +5,7 @@ Run from backend/:
 """
 
 from datetime import datetime, timezone
+import os
 from pathlib import Path
 import struct
 import zlib
@@ -97,23 +98,50 @@ def _get_or_create_location(
 
 
 def seed_demo_data(db: Session, upload_dir: str | None = None) -> dict[str, int]:
-    """Populate initial admin, seeker, verified providers, and rural listings idempotently."""
+    """Populate initial admin, seeker, verified providers, and rural listings idempotently.
+
+    In production (`APP_ENV=production`), refuses to use built-in development passwords;
+    provide `SEED_ADMIN_PASSWORD` and `SEED_DEMO_PASSWORD` (or separate
+    `SEED_PROVIDER_PASSWORD` / `SEED_SEEKER_PASSWORD`) via environment variables.
+    """
     settings = get_settings()
     resolved_upload_dir = upload_dir or settings.upload_dir
     now = datetime.now(timezone.utc)
     created_users = 0
     created_listings = 0
 
+    is_prod = settings.app_env == "production"
+    admin_email = (os.getenv("SEED_ADMIN_EMAIL") or "admin@janapada.in").strip()
+    admin_password = (os.getenv("SEED_ADMIN_PASSWORD") or "").strip()
+    demo_shared_password = (os.getenv("SEED_DEMO_PASSWORD") or "").strip()
+    provider_password = (
+        os.getenv("SEED_PROVIDER_PASSWORD") or demo_shared_password
+    ).strip()
+    seeker_password = (
+        os.getenv("SEED_SEEKER_PASSWORD") or demo_shared_password
+    ).strip()
+
+    if is_prod:
+        if len(admin_password) < 12 or len(provider_password) < 12 or len(seeker_password) < 12:
+            raise RuntimeError(
+                "Refusing to run seed with default development passwords in production. "
+                "Set SEED_ADMIN_PASSWORD and SEED_DEMO_PASSWORD (min 12 chars each) in environment."
+            )
+    else:
+        admin_password = admin_password or "AdminPass123!"
+        provider_password = provider_password or "ProviderPass123!"
+        seeker_password = seeker_password or "SeekerPass123!"
+
     # 1. Default Admin Account (for Admin Verification Desk)
     admin = db.execute(
-        select(User).where(User.email == "admin@janapada.in")
+        select(User).where(User.email == admin_email)
     ).scalar_one_or_none()
     if admin is None:
         admin = User(
             full_name="JANAPADA Community Verifier",
             phone_number="+919900000001",
-            email="admin@janapada.in",
-            password_hash=hash_password("AdminPass123!"),
+            email=admin_email,
+            password_hash=hash_password(admin_password),
             preferred_language="en",
             role=UserRole.ADMIN,
             is_active=True,
@@ -137,7 +165,7 @@ def seed_demo_data(db: Session, upload_dir: str | None = None) -> dict[str, int]
             full_name="Ananya Rao",
             phone_number="+919700000001",
             email="seeker@janapada.in",
-            password_hash=hash_password("SeekerPass123!"),
+            password_hash=hash_password(seeker_password),
             preferred_language="te",
             role=UserRole.SEEKER,
             is_active=True,
@@ -419,7 +447,7 @@ def seed_demo_data(db: Session, upload_dir: str | None = None) -> dict[str, int]
                 full_name=pspec["full_name"],
                 phone_number=pspec["phone"],
                 email=pspec["email"],
-                password_hash=hash_password("ProviderPass123!"),
+                password_hash=hash_password(provider_password),
                 preferred_language=pspec["lang"],
                 role=UserRole.PROVIDER,
                 is_active=True,

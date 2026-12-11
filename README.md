@@ -163,6 +163,14 @@ To initialize a custom admin account without seeding sample listings, create an 
 
 ---
 
+## Public Deployment (Vercel + Render + Hosted PostgreSQL)
+
+- **Frontend (Vercel)**: Set Root Directory to `frontend`, Build Command `npm run build`, Output Directory `dist`, and environment variable `VITE_API_BASE_URL=https://<your-render-service>.onrender.com` (no trailing slash). SPA routes are handled via `frontend/vercel.json`.
+- **Backend (Render)**: Set Root Directory to `backend`, Build Command `pip install -r requirements.txt`, Start Command `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Set `APP_ENV=production`, `DEBUG=false`, a generated 48+ char `SECRET_KEY`, hosted PostgreSQL `DATABASE_URL`, `CORS_ORIGINS=https://<your-vercel-domain>.vercel.app`, and `UPLOAD_DIR` (attach a Render Persistent Disk such as `/var/data/uploads` if uploaded/seeded images must survive restarts).
+- **Safe Production Seeding**: In `APP_ENV=production`, `python -m app.db.seed` requires `SEED_ADMIN_PASSWORD` and `SEED_DEMO_PASSWORD` (min 12 chars each) in environment variables and refuses to seed default development passwords.
+
+---
+
 ## Low-Bandwidth & Privacy Design
 
 - **Response Compression & Code Splitting**: FastAPI `GZipMiddleware` compresses JSON responses >= 500 bytes, and Vite splits vendor, translation, admin, and provider chunks cleanly (`vite.config.ts`).

@@ -11,8 +11,8 @@ pydantic-settings==2.6.1
 sqlalchemy==2.0.36
 alembic==1.14.0
 
-# Production PostgreSQL driver (uncomment for PostgreSQL deployments)
-# psycopg[binary]==3.2.3
+# Production PostgreSQL driver
+psycopg[binary]==3.2.3
 
 # Testing
 pytest==8.3.4

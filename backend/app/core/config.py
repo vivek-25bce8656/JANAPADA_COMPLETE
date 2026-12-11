@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     )
     db_echo: bool = False
 
-    cors_origins: list[str] = Field(
+    cors_origins: list[str] | str = Field(
         default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"]
     )
     log_level: str = "INFO"
@@ -54,6 +54,18 @@ class Settings(BaseSettings):
     upload_dir: str = "./uploads"
     max_photo_size_bytes: int = 2 * 1024 * 1024
 
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def normalize_postgres_url(cls, value: object) -> str:
+        if not isinstance(value, str):
+            return str(value)
+        cleaned = value.strip()
+        if cleaned.startswith("postgres://"):
+            return "postgresql+psycopg://" + cleaned[len("postgres://") :]
+        if cleaned.startswith("postgresql://"):
+            return "postgresql+psycopg://" + cleaned[len("postgresql://") :]
+        return cleaned
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def parse_cors_origins(cls, value: object) -> list[str]:
@@ -65,10 +77,14 @@ class Settings(BaseSettings):
                 import json
 
                 parsed = json.loads(stripped)
-                return [str(item).strip() for item in parsed]
-            return [origin.strip() for origin in stripped.split(",") if origin.strip()]
+                return [str(item).strip().rstrip("/") for item in parsed if str(item).strip()]
+            return [
+                origin.strip().rstrip("/")
+                for origin in stripped.split(",")
+                if origin.strip()
+            ]
         if isinstance(value, list):
-            return [str(item).strip() for item in value]
+            return [str(item).strip().rstrip("/") for item in value if str(item).strip()]
         return []
 
     @model_validator(mode="after")
