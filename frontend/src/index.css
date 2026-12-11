@@ -1,0 +1,45 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --janapada-forest: #143326;
+    --janapada-emerald: #1f7a4c;
+    --janapada-ivory: #faf7f0;
+    --janapada-saffron: #d97706;
+  }
+
+  body {
+    background-color: var(--janapada-ivory);
+    color: #0b1f17;
+    font-family: "Inter", "Noto Sans Devanagari", "Noto Sans Telugu", system-ui, -apple-system, sans-serif;
+    line-height: 1.55;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: "Manrope", "Noto Sans Devanagari", "Noto Sans Telugu", system-ui, -apple-system, sans-serif;
+  }
+
+  /* High-contrast keyboard focus ring (WCAG 2.2 AA 2.4.7 / 2.4.11) */
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 3px solid #b45309;
+    outline-offset: 2px;
+  }
+
+  /* Ensure form field borders achieve clear non-text contrast against ivory backgrounds */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select,
+  textarea {
+    border-color: #7cb093;
+  }
+}
